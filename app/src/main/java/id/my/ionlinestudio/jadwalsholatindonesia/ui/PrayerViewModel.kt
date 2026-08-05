@@ -31,6 +31,7 @@ data class PrayerUiState(
     val cityName: String = "Yogyakarta",
     val latitude: Double = -7.8014,
     val longitude: Double = 110.3644,
+    val elevation: Double = 0.0,
     val isLoading: Boolean = false,
     val qiblaDegree: Double = 0.0,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM
@@ -61,6 +62,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 cityName = userLocation.cityName,
                 latitude = userLocation.latitude,
                 longitude = userLocation.longitude,
+                elevation = userLocation.elevation,
                 locationText = "${userLocation.cityName} (${userLocation.elevation.toInt()} mdpl)",
                 qiblaDegree = qibla,
                 themeMode = themeMode,
@@ -187,6 +189,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     cityName = cityName,
                     latitude = lat,
                     longitude = lng,
+                    elevation = elevation,
                     locationText = "$cityName (${elevation.toInt()} mdpl)",
                     qiblaDegree = qibla,
                     isLoading = false

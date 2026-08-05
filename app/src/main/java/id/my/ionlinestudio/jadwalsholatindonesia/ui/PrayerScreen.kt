@@ -51,6 +51,7 @@ fun PrayerScreen(
     cityName: String,
     latitude: Double,
     longitude: Double,
+    elevation: Double = 0.0,
     locationText: String,
     qiblaDegree: Double,
     isLoading: Boolean,
@@ -193,13 +194,33 @@ fun PrayerScreen(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = cityName,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = cityName,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    if (elevation > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = "${elevation.toInt()} mdpl",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
@@ -526,7 +547,8 @@ fun PrayerScreenPreview() {
                 cityName = "Yogyakarta",
                 latitude = -7.8014,
                 longitude = 110.3644,
-                locationText = "Yogyakarta (0 mdpl)",
+                elevation = 113.0,
+                locationText = "Yogyakarta (113 mdpl)",
                 qiblaDegree = 294.5,
                 isLoading = false,
                 themeMode = AppThemeMode.DARK,

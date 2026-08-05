@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                         cityName = uiState.cityName,
                         latitude = uiState.latitude,
                         longitude = uiState.longitude,
+                        elevation = uiState.elevation,
                         locationText = uiState.locationText,
                         qiblaDegree = uiState.qiblaDegree,
                         isLoading = uiState.isLoading,
