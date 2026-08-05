@@ -42,6 +42,9 @@ import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.*
 
+import androidx.compose.material.icons.filled.SettingsBrightness
+import id.my.ionlinestudio.jadwalsholatindonesia.data.AppThemeMode
+
 @Composable
 fun PrayerScreen(
     prayerTimes: PrayerTimes?,
@@ -51,7 +54,7 @@ fun PrayerScreen(
     locationText: String,
     qiblaDegree: Double,
     isLoading: Boolean,
-    isDarkTheme: Boolean,
+    themeMode: AppThemeMode,
     onSearchCity: (String) -> Unit,
     onUseGps: () -> Unit,
     onToggleTheme: () -> Unit
@@ -163,9 +166,14 @@ fun PrayerScreen(
                         )
                     }
                     IconButton(onClick = { onToggleTheme() }) {
+                        val (icon, desc) = when (themeMode) {
+                            AppThemeMode.SYSTEM -> Pair(Icons.Default.SettingsBrightness, "Tema: Ikuti Sistem")
+                            AppThemeMode.DARK -> Pair(Icons.Default.NightsStay, "Tema: Gelap")
+                            AppThemeMode.LIGHT -> Pair(Icons.Default.WbSunny, "Tema: Terang")
+                        }
                         Icon(
-                            imageVector = if (isDarkTheme) Icons.Default.WbSunny else Icons.Default.NightsStay,
-                            contentDescription = "Ganti Tema",
+                            imageVector = icon,
+                            contentDescription = desc,
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
@@ -521,7 +529,7 @@ fun PrayerScreenPreview() {
                 locationText = "Yogyakarta (0 mdpl)",
                 qiblaDegree = 294.5,
                 isLoading = false,
-                isDarkTheme = true,
+                themeMode = AppThemeMode.DARK,
                 onSearchCity = {},
                 onUseGps = {},
                 onToggleTheme = {}

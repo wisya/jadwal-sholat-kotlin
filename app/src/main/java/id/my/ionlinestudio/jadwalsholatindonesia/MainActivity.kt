@@ -24,6 +24,9 @@ import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.JadwalSholatIndonesiaT
 import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.WebBackground
 import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.WebLightBackground
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import id.my.ionlinestudio.jadwalsholatindonesia.data.AppThemeMode
+
 class MainActivity : ComponentActivity() {
 
     private val viewModel: PrayerViewModel by viewModels()
@@ -45,16 +48,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = when (uiState.themeMode) {
+                AppThemeMode.SYSTEM -> systemDark
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+            }
 
-            val statusBarColor = if (uiState.isDarkTheme) WebBackground else WebLightBackground
-            LaunchedEffect(uiState.isDarkTheme) {
+            val statusBarColor = if (isDarkTheme) WebBackground else WebLightBackground
+            LaunchedEffect(isDarkTheme) {
                 enableEdgeToEdge(
-                    statusBarStyle = if (uiState.isDarkTheme) {
+                    statusBarStyle = if (isDarkTheme) {
                         SystemBarStyle.dark(statusBarColor.toArgb())
                     } else {
                         SystemBarStyle.light(statusBarColor.toArgb(), statusBarColor.toArgb())
                     },
-                    navigationBarStyle = if (uiState.isDarkTheme) {
+                    navigationBarStyle = if (isDarkTheme) {
                         SystemBarStyle.dark(statusBarColor.toArgb())
                     } else {
                         SystemBarStyle.light(statusBarColor.toArgb(), statusBarColor.toArgb())
@@ -62,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            JadwalSholatIndonesiaTheme(darkTheme = uiState.isDarkTheme) {
+            JadwalSholatIndonesiaTheme(darkTheme = isDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -75,10 +84,10 @@ class MainActivity : ComponentActivity() {
                         locationText = uiState.locationText,
                         qiblaDegree = uiState.qiblaDegree,
                         isLoading = uiState.isLoading,
-                        isDarkTheme = uiState.isDarkTheme,
+                        themeMode = uiState.themeMode,
                         onSearchCity = { cityName -> viewModel.searchCity(cityName) },
                         onUseGps = { checkPermissionsAndFetch() },
-                        onToggleTheme = { viewModel.toggleTheme() }
+                        onToggleTheme = { viewModel.cycleThemeMode() }
                     )
                 }
             }

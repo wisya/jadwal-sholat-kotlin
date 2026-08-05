@@ -23,6 +23,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
+import id.my.ionlinestudio.jadwalsholatindonesia.data.AppThemeMode
+
 data class PrayerUiState(
     val prayerTimes: PrayerTimes? = null,
     val locationText: String = "Mencari lokasi...",
@@ -31,7 +33,7 @@ data class PrayerUiState(
     val longitude: Double = 110.3644,
     val isLoading: Boolean = false,
     val qiblaDegree: Double = 0.0,
-    val isDarkTheme: Boolean = true
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
 )
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
@@ -43,7 +45,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadSavedLocation() {
         val userLocation = locationPrefs.getLocation()
-        val isDark = locationPrefs.isDarkTheme()
+        val themeMode = locationPrefs.getThemeMode()
 
         val prayerTimes = PrayerCalculator.calculatePrayerTimes(
             latitude = userLocation.latitude,
@@ -61,16 +63,20 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                 longitude = userLocation.longitude,
                 locationText = "${userLocation.cityName} (${userLocation.elevation.toInt()} mdpl)",
                 qiblaDegree = qibla,
-                isDarkTheme = isDark,
+                themeMode = themeMode,
                 isLoading = false
             )
         }
     }
 
-    fun toggleTheme() {
-        val newDarkState = !_uiState.value.isDarkTheme
-        locationPrefs.saveDarkTheme(newDarkState)
-        _uiState.update { it.copy(isDarkTheme = newDarkState) }
+    fun cycleThemeMode() {
+        val nextMode = when (_uiState.value.themeMode) {
+            AppThemeMode.SYSTEM -> AppThemeMode.DARK
+            AppThemeMode.DARK -> AppThemeMode.LIGHT
+            AppThemeMode.LIGHT -> AppThemeMode.SYSTEM
+        }
+        locationPrefs.saveThemeMode(nextMode)
+        _uiState.update { it.copy(themeMode = nextMode) }
     }
 
     fun fetchLocationAndPrayers() {

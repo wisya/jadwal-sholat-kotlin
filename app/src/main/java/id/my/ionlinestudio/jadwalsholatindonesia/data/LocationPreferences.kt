@@ -3,6 +3,10 @@ package id.my.ionlinestudio.jadwalsholatindonesia.data
 import android.content.Context
 import android.content.SharedPreferences
 
+enum class AppThemeMode {
+    SYSTEM, DARK, LIGHT
+}
+
 data class UserLocation(
     val latitude: Double,
     val longitude: Double,
@@ -41,12 +45,24 @@ class LocationPreferences(context: Context) {
         }
     }
 
-    fun saveDarkTheme(isDark: Boolean) {
-        prefs.edit().putBoolean(KEY_DARK_THEME, isDark).apply()
+    fun saveThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
     }
 
-    fun isDarkTheme(): Boolean {
-        return prefs.getBoolean(KEY_DARK_THEME, true)
+    fun getThemeMode(): AppThemeMode {
+        val modeStr = prefs.getString(KEY_THEME_MODE, null)
+        if (modeStr != null) {
+            return try {
+                AppThemeMode.valueOf(modeStr)
+            } catch (e: Exception) {
+                AppThemeMode.SYSTEM
+            }
+        }
+        // Fallback for older boolean preference
+        if (prefs.contains(KEY_DARK_THEME)) {
+            return if (prefs.getBoolean(KEY_DARK_THEME, true)) AppThemeMode.DARK else AppThemeMode.LIGHT
+        }
+        return AppThemeMode.SYSTEM
     }
 
     companion object {
@@ -56,6 +72,7 @@ class LocationPreferences(context: Context) {
         private const val KEY_CITY = "city_name"
         private const val KEY_ELEVATION = "elevation"
         private const val KEY_DARK_THEME = "is_dark_theme"
+        private const val KEY_THEME_MODE = "theme_mode"
 
         const val DEFAULT_LAT = -7.8014
         const val DEFAULT_LNG = 110.3644
