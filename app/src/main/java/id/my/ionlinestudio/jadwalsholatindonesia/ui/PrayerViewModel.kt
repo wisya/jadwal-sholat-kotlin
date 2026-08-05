@@ -1,9 +1,9 @@
 package id.my.ionlinestudio.jadwalsholatindonesia.ui
 
-import android.content.Context
+import android.app.Application
 import android.location.Geocoder
 import android.location.Location
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.batoulapps.adhan.PrayerTimes
 import com.google.android.gms.location.LocationServices
@@ -34,13 +34,14 @@ data class PrayerUiState(
     val isDarkTheme: Boolean = true
 )
 
-class PrayerViewModel : ViewModel() {
+class PrayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val locationPrefs by lazy { LocationPreferences(getApplication()) }
 
     private val _uiState = MutableStateFlow(PrayerUiState())
     val uiState: StateFlow<PrayerUiState> = _uiState.asStateFlow()
 
-    fun loadSavedLocation(context: Context) {
-        val locationPrefs = LocationPreferences(context)
+    fun loadSavedLocation() {
         val userLocation = locationPrefs.getLocation()
         val isDark = locationPrefs.isDarkTheme()
 
@@ -66,33 +67,33 @@ class PrayerViewModel : ViewModel() {
         }
     }
 
-    fun toggleTheme(context: Context) {
+    fun toggleTheme() {
         val newDarkState = !_uiState.value.isDarkTheme
-        LocationPreferences(context).saveDarkTheme(newDarkState)
+        locationPrefs.saveDarkTheme(newDarkState)
         _uiState.update { it.copy(isDarkTheme = newDarkState) }
     }
 
-    fun fetchLocationAndPrayers(context: Context) {
+    fun fetchLocationAndPrayers() {
         _uiState.update { it.copy(locationText = "Mengambil GPS...", isLoading = true) }
-        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(getApplication<Application>())
         try {
             fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
                 if (location != null) {
-                    calculatePrayers(context, location.latitude, location.longitude, null)
+                    calculatePrayers(location.latitude, location.longitude, null)
                 } else {
-                    val saved = LocationPreferences(context).getLocation()
-                    calculatePrayers(context, saved.latitude, saved.longitude, saved.cityName)
+                    val saved = locationPrefs.getLocation()
+                    calculatePrayers(saved.latitude, saved.longitude, saved.cityName)
                 }
             }.addOnFailureListener {
-                val saved = LocationPreferences(context).getLocation()
-                calculatePrayers(context, saved.latitude, saved.longitude, saved.cityName)
+                val saved = locationPrefs.getLocation()
+                calculatePrayers(saved.latitude, saved.longitude, saved.cityName)
             }
         } catch (e: SecurityException) {
             _uiState.update { it.copy(locationText = "Izin lokasi ditolak.", isLoading = false) }
         }
     }
 
-    fun searchCity(context: Context, cityName: String) {
+    fun searchCity(cityName: String) {
         if (cityName.isBlank()) return
         _uiState.update { it.copy(locationText = "Mencari $cityName...", isLoading = true) }
         viewModelScope.launch {
@@ -101,7 +102,7 @@ class PrayerViewModel : ViewModel() {
             var found = false
             withContext(Dispatchers.IO) {
                 try {
-                    val geocoder = Geocoder(context, Locale.getDefault())
+                    val geocoder = Geocoder(getApplication(), Locale.getDefault())
                     val addresses = geocoder.getFromLocationName(cityName, 1)
                     if (!addresses.isNullOrEmpty()) {
                         lat = addresses[0].latitude
@@ -113,21 +114,21 @@ class PrayerViewModel : ViewModel() {
                 }
             }
             if (found) {
-                calculatePrayers(context, lat, lng, cityName)
+                calculatePrayers(lat, lng, cityName)
             } else {
                 _uiState.update { it.copy(locationText = "Kota tidak ditemukan", isLoading = false) }
             }
         }
     }
 
-    private fun calculatePrayers(context: Context, lat: Double, lng: Double, forcedName: String?) {
+    private fun calculatePrayers(lat: Double, lng: Double, forcedName: String?) {
         viewModelScope.launch {
             var elevation = 0.0
             var cityName = forcedName ?: "Memuat kota..."
             withContext(Dispatchers.IO) {
                 if (forcedName == null) {
                     try {
-                        val geocoder = Geocoder(context, Locale.getDefault())
+                        val geocoder = Geocoder(getApplication(), Locale.getDefault())
                         val addresses = geocoder.getFromLocation(lat, lng, 1)
                         if (!addresses.isNullOrEmpty()) {
                             cityName = addresses[0].locality
@@ -142,9 +143,10 @@ class PrayerViewModel : ViewModel() {
                     }
                 }
 
+                var connection: HttpURLConnection? = null
                 try {
                     val url = URL("https://api.open-meteo.com/v1/elevation?latitude=$lat&longitude=$lng")
-                    val connection = url.openConnection() as HttpURLConnection
+                    connection = url.openConnection() as HttpURLConnection
                     connection.connectTimeout = 3000
                     connection.readTimeout = 3000
                     if (connection.responseCode == 200) {
@@ -157,11 +159,12 @@ class PrayerViewModel : ViewModel() {
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
+                } finally {
+                    connection?.disconnect()
                 }
             }
 
             // Save to LocationPreferences
-            val locationPrefs = LocationPreferences(context)
             locationPrefs.saveLocation(lat, lng, cityName, elevation)
 
             val prayerTimes = PrayerCalculator.calculatePrayerTimes(
@@ -185,8 +188,8 @@ class PrayerViewModel : ViewModel() {
             }
 
             // Schedule Alarms & Update Widget
-            AlarmScheduler.scheduleAllPrayers(context, lat, lng, elevation)
-            JadwalSholatWidget.updateAllWidgets(context)
+            AlarmScheduler.scheduleAllPrayers(getApplication(), lat, lng, elevation)
+            JadwalSholatWidget.updateAllWidgets(getApplication())
         }
     }
 }

@@ -15,20 +15,30 @@ class LocationPreferences(context: Context) {
 
     fun saveLocation(latitude: Double, longitude: Double, cityName: String, elevation: Double) {
         prefs.edit().apply {
-            putFloat(KEY_LAT, latitude.toFloat())
-            putFloat(KEY_LNG, longitude.toFloat())
+            putLong(KEY_LAT, java.lang.Double.doubleToRawLongBits(latitude))
+            putLong(KEY_LNG, java.lang.Double.doubleToRawLongBits(longitude))
             putString(KEY_CITY, cityName)
-            putFloat(KEY_ELEVATION, elevation.toFloat())
+            putLong(KEY_ELEVATION, java.lang.Double.doubleToRawLongBits(elevation))
             apply()
         }
     }
 
     fun getLocation(): UserLocation {
-        val lat = prefs.getFloat(KEY_LAT, DEFAULT_LAT.toFloat()).toDouble()
-        val lng = prefs.getFloat(KEY_LNG, DEFAULT_LNG.toFloat()).toDouble()
+        val lat = getDoubleOrDefault(KEY_LAT, DEFAULT_LAT)
+        val lng = getDoubleOrDefault(KEY_LNG, DEFAULT_LNG)
         val city = prefs.getString(KEY_CITY, DEFAULT_CITY) ?: DEFAULT_CITY
-        val elevation = prefs.getFloat(KEY_ELEVATION, 0f).toDouble()
+        val elevation = getDoubleOrDefault(KEY_ELEVATION, 0.0)
         return UserLocation(lat, lng, city, elevation)
+    }
+
+    private fun getDoubleOrDefault(key: String, default: Double): Double {
+        if (!prefs.contains(key)) return default
+        return try {
+            java.lang.Double.longBitsToDouble(prefs.getLong(key, java.lang.Double.doubleToRawLongBits(default)))
+        } catch (e: ClassCastException) {
+            // Handle backwards compatibility if previously saved as Float
+            prefs.getFloat(key, default.toFloat()).toDouble()
+        }
     }
 
     fun saveDarkTheme(isDark: Boolean) {

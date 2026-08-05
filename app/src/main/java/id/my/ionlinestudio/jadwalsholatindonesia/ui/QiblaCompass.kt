@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.*
+import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.WebGold
 import kotlin.math.roundToInt
 
 @Composable
@@ -44,7 +44,6 @@ fun rememberCompassAzimuth(isLive: Boolean): Float {
 
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_ORIENTATION)
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
@@ -55,10 +54,6 @@ fun rememberCompassAzimuth(isLive: Boolean): Float {
                     val orientation = FloatArray(3)
                     SensorManager.getOrientation(rotationMatrix, orientation)
                     var azimuthDeg = Math.toDegrees(orientation[0].toDouble()).toFloat()
-                    if (azimuthDeg < 0) azimuthDeg += 360f
-                    azimuth = azimuthDeg
-                } else if (event.sensor.type == Sensor.TYPE_ORIENTATION) {
-                    var azimuthDeg = event.values[0]
                     if (azimuthDeg < 0) azimuthDeg += 360f
                     azimuth = azimuthDeg
                 }
@@ -113,7 +108,7 @@ fun QiblaDialogContent(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = WebSurface,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -121,17 +116,17 @@ fun QiblaDialogContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Explore, contentDescription = null, tint = WebSecondary)
+                    Icon(Icons.Default.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Arah Kiblat",
-                        color = WebTextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = WebSecondary)
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.secondary)
                 }
             }
         },
@@ -144,16 +139,19 @@ fun QiblaDialogContent(
                     text = "${roundedDegree}°",
                     fontSize = 38.sp,
                     fontWeight = FontWeight.Black,
-                    color = WebPrimary
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = getQiblaDirectionDescription(qiblaDegree),
                     fontSize = 13.sp,
-                    color = WebTextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                val crosshairColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
+                val secondaryColor = MaterialTheme.colorScheme.secondary
 
                 // Compass Wrapper (230dp x 230dp)
                 Box(
@@ -163,7 +161,6 @@ fun QiblaDialogContent(
                     // Prominent Crosshairs Guide Lines (Vertical & Horizontal Alignment Lines)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val strokeWidth = 2.dp.toPx()
-                        val crosshairColor = WebSecondary.copy(alpha = 0.7f)
 
                         // Vertical Crosshair Line (Top to Bottom)
                         drawLine(
@@ -190,8 +187,8 @@ fun QiblaDialogContent(
                             .padding(8.dp)
                             .rotate(animatedAzimuth)
                             .clip(CircleShape)
-                            .background(WebSurfaceVariant)
-                            .border(4.dp, WebPrimary, CircleShape),
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(4.dp, MaterialTheme.colorScheme.primary, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         // Cardinal Marks
@@ -209,7 +206,7 @@ fun QiblaDialogContent(
                             // East (T) - Right
                             Text(
                                 text = "T",
-                                color = WebTextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
@@ -219,7 +216,7 @@ fun QiblaDialogContent(
                             // South (S) - Bottom
                             Text(
                                 text = "S",
-                                color = WebTextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
@@ -229,7 +226,7 @@ fun QiblaDialogContent(
                             // West (B) - Left
                             Text(
                                 text = "B",
-                                color = WebTextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
@@ -252,7 +249,7 @@ fun QiblaDialogContent(
                                     .padding(32.dp)
                             ) {
                                 drawLine(
-                                    color = WebSecondary,
+                                    color = secondaryColor,
                                     start = Offset(size.width / 2, size.height / 2),
                                     end = Offset(size.width / 2, 0f),
                                     strokeWidth = 3.dp.toPx()
@@ -284,7 +281,7 @@ fun QiblaDialogContent(
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
-                                .background(WebSecondary, CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary, CircleShape)
                         )
                     }
                 }
@@ -293,7 +290,7 @@ fun QiblaDialogContent(
 
                 // Sensor Live Toggle Switch
                 Surface(
-                    color = WebSurfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -308,14 +305,14 @@ fun QiblaDialogContent(
                             text = "Gunakan Sensor Kompas HP (Live)",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = WebTextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Switch(
                             checked = isLiveCompass,
                             onCheckedChange = { isLiveCompass = it },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = WebSecondary,
-                                checkedTrackColor = WebPrimaryContainer
+                                checkedThumbColor = MaterialTheme.colorScheme.secondary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
                             )
                         )
                     }
@@ -327,21 +324,21 @@ fun QiblaDialogContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(WebSurfaceVariant, RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = WebSecondary,
+                        tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (isLiveCompass) "Pegang HP mendatar (sejajar lantai). Putar badan hingga ikon Ka'bah menunjuk ke atas sejajar garis vertikal." else "Mode Statis: Garis Oranye putus-putus membantu meluruskan posisi HP dengan arah mata angin.",
                         fontSize = 11.sp,
-                        color = WebTextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 14.sp
                     )
                 }
