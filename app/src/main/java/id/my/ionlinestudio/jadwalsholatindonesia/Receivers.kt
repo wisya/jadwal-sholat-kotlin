@@ -67,15 +67,32 @@ class AlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
-            // Restore alarms after device reboot using saved location preferences
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || 
+            intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            intent.action == ACTION_DAILY_UPDATE) {
+            // Restore alarms and update widgets
             AlarmScheduler.scheduleAllPrayers(context)
             JadwalSholatWidget.updateAllWidgets(context)
         }
     }
+
+    companion object {
+        const val ACTION_DAILY_UPDATE = "id.my.ionlinestudio.jadwalsholatindonesia.ACTION_DAILY_UPDATE"
+    }
 }
 
 object AlarmScheduler {
+    private fun getBaseRequestCode(prayerName: String): Int {
+        return when (prayerName.lowercase()) {
+            "subuh", "fajr" -> 100
+            "dzuhur", "dhuhr" -> 200
+            "ashar", "asr" -> 300
+            "maghrib" -> 400
+            "isya", "isha" -> 500
+            else -> 600
+        }
+    }
+
     fun scheduleAllPrayers(
         context: Context,
         lat: Double? = null,
@@ -111,12 +128,15 @@ object AlarmScheduler {
         )
 
         val now = Date()
-        var requestCodeCounter = 100
 
         for ((name, time) in prayers) {
+            val baseCode = getBaseRequestCode(name)
+            val exactCode = baseCode
+            val reminderCode = baseCode + 1
+
             // 1. Schedule exact alarm on prayer time
             if (time.after(now)) {
-                scheduleExactAlarm(context, alarmManager, time.time, name, false, requestCodeCounter++)
+                scheduleExactAlarm(context, alarmManager, time.time, name, false, exactCode)
             }
 
             // 2. Schedule reminder 10 minutes before
@@ -126,8 +146,38 @@ object AlarmScheduler {
             }.time
 
             if (reminderTime.after(now)) {
-                scheduleExactAlarm(context, alarmManager, reminderTime.time, name, true, requestCodeCounter++)
+                scheduleExactAlarm(context, alarmManager, reminderTime.time, name, true, reminderCode)
             }
+        }
+
+        // 3. Schedule daily midnight update at 00:00:05 to refresh widget and schedule new day's alarms
+        scheduleMidnightUpdate(context, alarmManager)
+    }
+
+    private fun scheduleMidnightUpdate(context: Context, alarmManager: AlarmManager) {
+        val midnight = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 5)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val intent = Intent(context, BootReceiver::class.java).apply {
+            action = BootReceiver.ACTION_DAILY_UPDATE
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            900,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, midnight, pendingIntent)
+        } else {
+            alarmManager.setExact(AlarmManager.RTC_WAKEUP, midnight, pendingIntent)
         }
     }
 

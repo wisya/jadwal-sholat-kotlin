@@ -50,11 +50,12 @@
         <!-- Receiver for Alarms -->
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         
-        <!-- Receiver for Device Reboot -->
+        <!-- Receiver for Device Reboot & Daily Update -->
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="id.my.ionlinestudio.jadwalsholatindonesia.ACTION_DAILY_UPDATE" />
             </intent-filter>
         </receiver>
         
