@@ -11,7 +11,7 @@ class Schedules(private val open: (String) -> InputStream) {
             lines.map { line ->
                 val c = line.split('\t')
                 UserLocation(c[2].toDouble(), c[3].toDouble(), c[1], c[4].toDouble(),
-                    c[0], c[5], c[6], c[7])
+                    c[0], c[5], c[7], c[6])
             }.toList()
         }
     }

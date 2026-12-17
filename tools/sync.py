@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 source = root.parent / "jadwal-sholat-api/data"
 assets = root / "app/src/main/assets"
 cities = json.loads((source / "cities.json").read_text())
-fields = ("id", "lokasi", "lat", "lng", "elevation", "timezone", "provinsi", "alias")
+fields = ("id", "lokasi", "lat", "lng", "elevation", "timezone", "alias", "provinsi")
 with (assets / "cities.tsv").open("w", encoding="utf8") as out:
     for city in cities:
         print(*(city.get(k, "") for k in fields), sep="\t", file=out)
