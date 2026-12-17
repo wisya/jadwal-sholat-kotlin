@@ -41,3 +41,5 @@ Jalankan `python3 tools/sync.py` dengan checkout [jadwal-sholat-api](https://git
 Koordinat dan jadwal bersumber dari SIHAT Kemenag. Kode wilayah dari [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah) dengan [lisensi wilayah](app/src/main/assets/LICENSE-wilayah.txt). Elevasi kota berasal dari Copernicus DEM GLO-30.
 
 > Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+Jika arsip hari ini atau besok kosong, layar utama memperingatkan dampaknya pada alarm. Pilih **Gunakan Otomatis** agar pengingat dan widget mengikuti hitungan lokal saat arsip kosong. Pilihan Arsip Kemenag tetap ketat sampai pengguna mengganti metode.

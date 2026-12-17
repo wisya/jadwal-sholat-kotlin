@@ -284,6 +284,17 @@ fun PrayerScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
+            if (!isLoading && state.method == Method.STATIC &&
+                (prayerTimes == null || state.tomorrow == null)) {
+                Text(when {
+                    state.place.id == null -> "Arsip memerlukan pilihan kota. Alarm sholat tidak aktif untuk GPS."
+                    prayerTimes == null -> "Arsip hari ini kosong. Alarm sholat hari ini tidak aktif."
+                    else -> "Arsip besok kosong. Alarm sholat besok tidak akan terjadwal."
+                })
+                TextButton(onClick = { onMethod(Method.AUTO) }) {
+                    Text("Gunakan Otomatis")
+                }
+            }
             if (prayerTimes != null) {
                 val formatter = remember(state.place.zone) {
                     SimpleDateFormat("HH:mm", Locale.US).apply {
@@ -359,17 +370,8 @@ fun PrayerScreen(
                 prayerList.forEach { (name, time, isActive) ->
                     WebPrayerCard(name = name, time = time, isActive = isActive)
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isLoading) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    else Text(if (state.place.id == null) "Pilih kota untuk menggunakan arsip Kemenag."
-                        else "Arsip hari ini tidak tersedia. Pilih Otomatis di Pengaturan.")
-                }
+            } else if (isLoading) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
 
             Spacer(modifier = Modifier.height(24.dp))
