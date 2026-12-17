@@ -7,12 +7,6 @@ enum class AppThemeMode {
     SYSTEM, DARK, LIGHT
 }
 
-data class UserLocation(
-    val latitude: Double,
-    val longitude: Double,
-    val cityName: String,
-    val elevation: Double
-)
 
 class LocationPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
