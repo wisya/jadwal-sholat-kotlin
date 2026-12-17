@@ -6,7 +6,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,22 +41,25 @@ fun rememberCompassAzimuth(isLive: Boolean): Float {
     var azimuth by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(isLive) {
-        if (!isLive) return@DisposableEffect onDispose {}
+        if (!isLive) {
+            azimuth = nearestHeading(azimuth, 0f)
+            return@DisposableEffect onDispose {}
+        }
 
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
         val listener = object : SensorEventListener {
+            private val rotationMatrix = FloatArray(9)
+            private val orientation = FloatArray(3)
+
             override fun onSensorChanged(event: SensorEvent?) {
                 if (event == null) return
                 if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-                    val rotationMatrix = FloatArray(9)
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                    val orientation = FloatArray(3)
                     SensorManager.getOrientation(rotationMatrix, orientation)
-                    var azimuthDeg = Math.toDegrees(orientation[0].toDouble()).toFloat()
-                    if (azimuthDeg < 0) azimuthDeg += 360f
-                    azimuth = azimuthDeg
+                    val azimuthDeg = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                    azimuth = nearestHeading(azimuth, azimuthDeg)
                 }
             }
 
@@ -96,11 +100,11 @@ fun QiblaDialogContent(
     onDismiss: () -> Unit
 ) {
     var isLiveCompass by remember { mutableStateOf(false) }
-    val rawAzimuth = rememberCompassAzimuth(isLive = isLiveCompass)
+    val heading = rememberCompassAzimuth(isLive = isLiveCompass)
 
     val animatedAzimuth by animateFloatAsState(
-        targetValue = if (isLiveCompass) -rawAzimuth else 0f,
-        animationSpec = tween(durationMillis = 200),
+        targetValue = -heading,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 625f),
         label = "CompassRotation"
     )
 
@@ -185,7 +189,7 @@ fun QiblaDialogContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(8.dp)
-                            .rotate(animatedAzimuth)
+                            .graphicsLayer { rotationZ = animatedAzimuth }
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .border(4.dp, MaterialTheme.colorScheme.primary, CircleShape),
