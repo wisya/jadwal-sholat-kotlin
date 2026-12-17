@@ -129,10 +129,15 @@ object AlarmScheduler {
     }
 
     private fun schedule(manager: AlarmManager, at: Long, pending: PendingIntent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-        } else {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        // Exact-alarm access can change between the permission check and scheduling.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) {
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                return
+            } catch (_: SecurityException) {
+                // Keep an inexact reminder when access has just been revoked.
+            }
         }
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     }
 }
