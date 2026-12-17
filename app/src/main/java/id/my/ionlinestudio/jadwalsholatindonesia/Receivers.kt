@@ -84,17 +84,6 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 object AlarmScheduler {
-    private fun getBaseRequestCode(prayerName: String): Int {
-        return when (prayerName.lowercase()) {
-            "subuh", "fajr" -> 100
-            "dzuhur", "dhuhr" -> 200
-            "ashar", "asr" -> 300
-            "maghrib" -> 400
-            "isya", "isha" -> 500
-            else -> 600
-        }
-    }
-
     fun scheduleAllPrayers(context: Context) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val prefs = LocationPreferences(context)
@@ -103,8 +92,7 @@ object AlarmScheduler {
         val times = prefs.schedules.get(place, prefs.method, day)
         val now = System.currentTimeMillis()
         for (prayer in Prayer.entries) {
-            if (prayer == Prayer.SUNRISE) continue
-            val base = getBaseRequestCode(prayer.label)
+            val base = prayer.alarmId ?: continue
             for (reminder in listOf(false, true)) {
                 val code = if (reminder) base + 1 else base
                 val intent = Intent(context, AlarmReceiver::class.java).apply {

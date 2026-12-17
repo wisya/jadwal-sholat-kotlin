@@ -19,9 +19,9 @@ data class UserLocation(
 }
 
 enum class Method { TIERED, AUTO, STATIC }
-enum class Prayer(val label: String, val index: Int) {
-    FAJR("Subuh", 1), SUNRISE("Syuruq", 2), DHUHR("Dzuhur", 4),
-    ASR("Ashar", 5), MAGHRIB("Maghrib", 6), ISHA("Isya", 7)
+enum class Prayer(val label: String, val index: Int, val alarmId: Int?) {
+    FAJR("Subuh", 1, 100), SUNRISE("Syuruq", 2, null), DHUHR("Dzuhur", 4, 200),
+    ASR("Ashar", 5, 300), MAGHRIB("Maghrib", 6, 400), ISHA("Isya", 7, 500)
 }
 
 class PrayerTimes(val place: UserLocation, val day: LocalDate, minutes: IntArray, val source: Method) {
