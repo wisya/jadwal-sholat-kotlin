@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.lazy.LazyColumn
 import id.my.ionlinestudio.jadwalsholatindonesia.data.*
 import java.time.LocalDate
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.*
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -44,6 +46,7 @@ import id.my.ionlinestudio.jadwalsholatindonesia.data.AppThemeMode
 @Composable
 fun PrayerScreen(
     state: PrayerUiState,
+    lifecycle: Lifecycle,
     matches: (String) -> List<UserLocation>,
     onNewDay: () -> Unit,
     onMethod: (Method) -> Unit,
@@ -63,12 +66,14 @@ fun PrayerScreen(
     var showQiblaDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    LaunchedEffect(state.day, state.place.zone) {
-        while (LocalDate.now(state.place.zone) == state.day) {
-            delay(1000)
-            currentTimeMillis = System.currentTimeMillis()
+    LaunchedEffect(lifecycle, state.day, state.place.zone) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (LocalDate.now(state.place.zone) == state.day) {
+                currentTimeMillis = System.currentTimeMillis()
+                delay(1000L - currentTimeMillis % 1000L)
+            }
+            onNewDay()
         }
-        onNewDay()
     }
 
     val gregorianDateString = remember(state.day) {
@@ -162,6 +167,7 @@ fun PrayerScreen(
             ) {
                 Text(
                     text = "Jadwal Sholat",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold
@@ -343,14 +349,12 @@ fun PrayerScreen(
                 val isSyuruqActive = currentPrayer == Prayer.SUNRISE && (currentTimeMillis - prayerTimes.sunrise.time <= 15 * 60 * 1000L)
 
                 // Prayer Cards List
-                val prayerList = listOf(
-                    Triple("Subuh", formatter.format(prayerTimes.fajr), currentPrayer == Prayer.FAJR),
-                    Triple("Syuruq", formatter.format(prayerTimes.sunrise), isSyuruqActive),
-                    Triple("Dzuhur", formatter.format(prayerTimes.dhuhr), currentPrayer == Prayer.DHUHR),
-                    Triple("Ashar", formatter.format(prayerTimes.asr), currentPrayer == Prayer.ASR),
-                    Triple("Maghrib", formatter.format(prayerTimes.maghrib), currentPrayer == Prayer.MAGHRIB),
-                    Triple("Isya", formatter.format(prayerTimes.isha), currentPrayer == Prayer.ISHA)
-                )
+                val prayerList = remember(prayerTimes, currentPrayer, isSyuruqActive) {
+                    Prayer.entries.map { prayer ->
+                        val active = if (prayer == Prayer.SUNRISE) isSyuruqActive else currentPrayer == prayer
+                        Triple(prayer.label, formatter.format(prayerTimes[prayer]), active)
+                    }
+                }
 
                 prayerList.forEach { (name, time, isActive) ->
                     WebPrayerCard(name = name, time = time, isActive = isActive)

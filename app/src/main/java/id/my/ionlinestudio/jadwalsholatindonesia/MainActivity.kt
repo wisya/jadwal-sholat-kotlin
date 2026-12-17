@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     PrayerScreen(
                         state = uiState,
+                        lifecycle = lifecycle,
                         matches = viewModel::matches,
                         onNewDay = viewModel::loadSavedLocation,
                         onMethod = viewModel::setMethod,
