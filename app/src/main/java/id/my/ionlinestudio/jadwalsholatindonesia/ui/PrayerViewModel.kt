@@ -2,7 +2,7 @@ package id.my.ionlinestudio.jadwalsholatindonesia.ui
 
 import android.app.Application
 import android.location.LocationManager
-import android.os.CancellationSignal
+import androidx.core.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.AndroidViewModel

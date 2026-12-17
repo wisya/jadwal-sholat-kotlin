@@ -61,7 +61,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     
     // Additional Dependencies
-    implementation("com.batoulapps.adhan:adhan:1.2.1")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
 }

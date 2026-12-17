@@ -77,15 +77,10 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     PrayerScreen(
-                        prayerTimes = uiState.prayerTimes,
-                        cityName = uiState.cityName,
-                        latitude = uiState.latitude,
-                        longitude = uiState.longitude,
-                        elevation = uiState.elevation,
-                        locationText = uiState.locationText,
-                        qiblaDegree = uiState.qiblaDegree,
-                        isLoading = uiState.isLoading,
-                        themeMode = uiState.themeMode,
+                        state = uiState,
+                        matches = viewModel::matches,
+                        onNewDay = viewModel::loadSavedLocation,
+                        onMethod = viewModel::setMethod,
                         onSearchCity = { cityName -> viewModel.searchCity(cityName) },
                         onUseGps = { checkPermissionsAndFetch() },
                         onToggleTheme = { viewModel.cycleThemeMode() }

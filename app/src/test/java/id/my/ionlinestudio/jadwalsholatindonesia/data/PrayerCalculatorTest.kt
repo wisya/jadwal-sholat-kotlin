@@ -1,51 +1,54 @@
 package id.my.ionlinestudio.jadwalsholatindonesia.data
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import org.junit.Assert.*
 import org.junit.Test
 
 class PrayerCalculatorTest {
+    private val opened = mutableListOf<String>()
+    private val schedules = Schedules {
+        opened.add(it)
+        File("src/main/assets", it).inputStream()
+    }
+    private val jakarta get() = schedules.search("3191").first()
+    private val day = LocalDate.of(2026, 1, 1)
 
-    @Test
-    fun testGetParameters_defaultElevation() {
-        val params = PrayerCalculator.getParameters(0.0)
-        assertEquals(20.0, params.fajrAngle, 0.01)
-        assertEquals(18.0, params.ishaAngle, 0.01)
-        assertEquals(2, params.adjustments.fajr)
-        assertEquals(-2, params.adjustments.sunrise)
-        assertEquals(2, params.adjustments.dhuhr)
-        assertEquals(2, params.adjustments.asr)
-        assertEquals(2, params.adjustments.maghrib)
-        assertEquals(2, params.adjustments.isha)
+    @Test fun tieredWithoutArchive() {
+        assertEquals(522, schedules.cities.size)
+        assertEquals(517, schedules.cities.distinctBy { it.latitude to it.longitude }.size)
+        val aceh = schedules.search("1101").first()
+        assertArrayEquals(intArrayOf(306,316,393,422,758,961,1116,1190),
+            Tiered.minutes(aceh, LocalDate.of(2025, 1, 1)))
+        assertEquals(Method.TIERED, schedules.get(aceh, Method.TIERED, day)?.source)
+        assertEquals(listOf("cities.tsv"), opened)
     }
 
-    @Test
-    fun testGetParameters_withElevation() {
-        // Elevation = 100 mdpl -> dipAngle = 0.0347 * sqrt(100) = 0.347 -> elevationCorrection = round(0.347 * 4) = 1
-        val params = PrayerCalculator.getParameters(100.0)
-        assertEquals(-2 - 1, params.adjustments.sunrise)
-        assertEquals(2 + 1, params.adjustments.maghrib)
+    @Test fun archiveAndFallback() {
+        val result = schedules.get(jakarta, Method.AUTO, day)!!
+        assertEquals(Method.STATIC, result.source)
+        assertEquals(LocalTime.of(4, 19), result.fajr.toInstant().atZone(jakarta.zone).toLocalTime())
+        assertEquals(result.isha, schedules.get(schedules.search("3171").first(), Method.STATIC, day)?.isha)
+        val leap = LocalDate.of(2028, 2, 29)
+        assertNull(schedules.get(jakarta, Method.STATIC, leap))
+        assertEquals(Method.TIERED, schedules.get(jakarta, Method.AUTO, leap)?.source)
+        assertEquals(1, opened.count { it == "sihat.bin" })
     }
 
-    @Test
-    fun testCalculatePrayerTimes_returnsValidTimes() {
-        val prayerTimes = PrayerCalculator.calculatePrayerTimes(
-            latitude = -7.8014,
-            longitude = 110.3644,
-            elevation = 0.0
-        )
-        assertNotNull(prayerTimes.fajr)
-        assertNotNull(prayerTimes.sunrise)
-        assertNotNull(prayerTimes.dhuhr)
-        assertNotNull(prayerTimes.asr)
-        assertNotNull(prayerTimes.maghrib)
-        assertNotNull(prayerTimes.isha)
-    }
-
-    @Test
-    fun testCalculateQiblaDirection_yogyakarta() {
-        val qibla = PrayerCalculator.calculateQiblaDirection(-7.8014, 110.3644)
-        // Qibla direction from Yogyakarta is approximately 294.5 degrees
-        assertEquals(294.5, qibla, 1.0)
+    @Test fun gpsAndLocalTime() {
+        val place = schedules.gps(-7.7862583, 110.36915)!!
+        assertEquals(116.74, place.elevation, 0.01)
+        assertEquals(294.5, Tiered.qibla(place.latitude, place.longitude), 1.0)
+        assertNull(schedules.get(place, Method.STATIC, day))
+        assertEquals(Method.TIERED, schedules.get(place, Method.AUTO, day)?.source)
+        assertTrue(opened.isEmpty() || "sihat.bin" !in opened)
+        val papua = schedules.search("Jayapura").first()
+        assertEquals("WIT", papua.zoneLabel)
+        val t = schedules.get(papua, Method.TIERED, day)!!
+        assertEquals(Prayer.FAJR, t.current(t.fajr.time))
+        assertEquals(Prayer.SUNRISE, t.next(t.fajr.time))
+        assertNull(t.next(t.isha.time))
+        assertEquals(day, t.fajr.toInstant().atZone(papua.zone).toLocalDate())
     }
 }

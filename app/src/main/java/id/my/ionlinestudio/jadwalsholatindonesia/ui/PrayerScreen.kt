@@ -15,10 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,13 +26,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.batoulapps.adhan.Coordinates
-import com.batoulapps.adhan.Prayer
-import com.batoulapps.adhan.PrayerTimes
-import id.my.ionlinestudio.jadwalsholatindonesia.data.PrayerCalculator
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.lazy.LazyColumn
+import id.my.ionlinestudio.jadwalsholatindonesia.data.*
+import java.time.LocalDate
 import id.my.ionlinestudio.jadwalsholatindonesia.ui.theme.*
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -42,64 +39,90 @@ import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.*
 
-import androidx.compose.material.icons.filled.SettingsBrightness
 import id.my.ionlinestudio.jadwalsholatindonesia.data.AppThemeMode
 
 @Composable
 fun PrayerScreen(
-    prayerTimes: PrayerTimes?,
-    cityName: String,
-    latitude: Double,
-    longitude: Double,
-    elevation: Double = 0.0,
-    locationText: String,
-    qiblaDegree: Double,
-    isLoading: Boolean,
-    themeMode: AppThemeMode,
+    state: PrayerUiState,
+    matches: (String) -> List<UserLocation>,
+    onNewDay: () -> Unit,
+    onMethod: (Method) -> Unit,
     onSearchCity: (String) -> Unit,
     onUseGps: () -> Unit,
     onToggleTheme: () -> Unit
 ) {
+    val cityName = state.place.cityName
+    val prayerTimes = state.prayerTimes
+    val themeMode = state.themeMode
+    val qiblaDegree = state.qiblaDegree
+    val isLoading = state.isLoading
+    val locationText = state.locationText
+    var settings by remember { mutableStateOf(false) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showQiblaDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(state.day, state.place.zone) {
+        while (LocalDate.now(state.place.zone) == state.day) {
             delay(1000)
             currentTimeMillis = System.currentTimeMillis()
         }
+        onNewDay()
     }
 
-    val currentDate = Date()
-    val gregorianFormatter = SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
-    val gregorianDateString = gregorianFormatter.format(currentDate)
-
-    val hijriDateString = try {
-        val hijrahDate = HijrahDate.now()
-        val formatter = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
-        val parts = hijrahDate.format(formatter).split(" ")
-        if (parts.size >= 3) {
-            val day = parts[0]
-            val monthIndex = (hijrahDate.get(java.time.temporal.ChronoField.MONTH_OF_YEAR) - 1).coerceIn(0, 11)
-            val year = parts[2]
-            val hijriMonths = arrayOf(
-                "Muharram", "Safar", "Rabiul Awal", "Rabiul Akhir",
-                "Jumadil Awal", "Jumadil Akhir", "Rajab", "Syaban",
-                "Ramadhan", "Syawal", "Dzulqa'dah", "Dzulhijjah"
-            )
-            "$day ${hijriMonths[monthIndex]} $year H"
-        } else {
-            hijrahDate.format(formatter) + " H"
-        }
-    } catch (e: Exception) {
-        ""
+    val gregorianDateString = remember(state.day) {
+        state.day.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.forLanguageTag("id-ID")))
     }
+    val hijriDateString = remember(state.day) { hijriLabel(state.day) }
 
+    if (settings) {
+        AlertDialog(
+            onDismissRequest = { settings = false },
+            title = { Text("Pengaturan") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val place = state.place
+                    val height = if (place.id == null) "≈ " else ""
+                    val source = when (prayerTimes?.source) {
+                        Method.STATIC -> "Arsip Kemenag"
+                        Method.TIERED -> "Hitung lokal"
+                        else -> "Tidak tersedia"
+                    }
+                    Text("${place.zoneLabel} · $height${Math.round(place.elevation)} m · $source")
+                    Spacer(Modifier.height(16.dp))
+                    Text("Metode jadwal", fontWeight = FontWeight.Bold)
+                    for (method in Method.entries) {
+                        val label = when (method) {
+                            Method.TIERED -> "Hitung lokal (tiered)"
+                            Method.AUTO -> "Otomatis (auto)"
+                            Method.STATIC -> "Arsip Kemenag (static)"
+                        }
+                        Row(Modifier.fillMaxWidth().clickable { onMethod(method) }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = method == state.method, onClick = null)
+                            Spacer(Modifier.width(10.dp))
+                            Text(label)
+                        }
+                    }
+                    Text("Otomatis memakai arsip kota jika tersedia, lalu hitungan lokal jika arsip kosong.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onToggleTheme) {
+                        Text("Tema · " + when (themeMode) {
+                            AppThemeMode.SYSTEM -> "Ikuti sistem"
+                            AppThemeMode.DARK -> "Gelap"
+                            AppThemeMode.LIGHT -> "Terang"
+                        })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { settings = false }) { Text("Selesai") } }
+        )
+    }
     // Modal Search City
     if (showSearchDialog) {
         CitySearchDialog(
+            matches = matches,
             searchQuery = searchQuery,
             onQueryChange = { searchQuery = it },
             onDismiss = { showSearchDialog = false },
@@ -166,17 +189,8 @@ fun PrayerScreen(
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
-                    IconButton(onClick = { onToggleTheme() }) {
-                        val (icon, desc) = when (themeMode) {
-                            AppThemeMode.SYSTEM -> Pair(Icons.Default.SettingsBrightness, "Tema: Ikuti Sistem")
-                            AppThemeMode.DARK -> Pair(Icons.Default.NightsStay, "Tema: Gelap")
-                            AppThemeMode.LIGHT -> Pair(Icons.Default.WbSunny, "Tema: Terang")
-                        }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = desc,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
+                    IconButton(onClick = { settings = true }) {
+                        Icon(Icons.Default.Settings, "Pengaturan", tint = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -205,21 +219,6 @@ fun PrayerScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
-                    if (elevation > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "${elevation.toInt()} mdpl",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -249,6 +248,7 @@ fun PrayerScreen(
                     }
                 }
 
+                if (!isLoading && locationText.isNotEmpty()) Text(locationText)
                 if (isLoading) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,36 +279,15 @@ fun PrayerScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (prayerTimes != null) {
-                val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-                val nextPrayer = prayerTimes.nextPrayer()
-                val currentPrayer = prayerTimes.currentPrayer()
-
-                // Countdown Card (termasuk Subuh besok jika setelah Isya)
-                val (nextPrayerName, nextTimeDate) = remember(prayerTimes, currentTimeMillis / 1000) {
-                    val nextP = prayerTimes.nextPrayer()
-                    if (nextP == Prayer.NONE) {
-                        val tomorrow = Calendar.getInstance().apply {
-                            add(Calendar.DAY_OF_YEAR, 1)
-                        }.time
-                        val tomorrowPrayerTimes = PrayerCalculator.calculatePrayerTimes(
-                            latitude = latitude,
-                            longitude = longitude,
-                            date = tomorrow
-                        )
-                        Pair("Subuh (Besok)", tomorrowPrayerTimes.fajr)
-                    } else {
-                        val name = when (nextP) {
-                            Prayer.FAJR -> "Subuh"
-                            Prayer.SUNRISE -> "Syuruq"
-                            Prayer.DHUHR -> "Dzuhur"
-                            Prayer.ASR -> "Ashar"
-                            Prayer.MAGHRIB -> "Maghrib"
-                            Prayer.ISHA -> "Isya"
-                            else -> "Sholat"
-                        }
-                        Pair(name, prayerTimes.timeForPrayer(nextP))
+                val formatter = remember(state.place.zone) {
+                    SimpleDateFormat("HH:mm", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone(state.place.zone)
                     }
                 }
+                val currentPrayer = prayerTimes.current(currentTimeMillis)
+                val next = prayerTimes.next(currentTimeMillis)
+                val nextPrayerName = next?.label ?: "Subuh (Besok)"
+                val nextTimeDate = if (next != null) prayerTimes[next] else state.tomorrow?.fajr
 
                 if (nextTimeDate != null) {
                     val diff = nextTimeDate.time - currentTimeMillis
@@ -383,7 +362,9 @@ fun PrayerScreen(
                         .height(200.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    if (isLoading) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    else Text(if (state.place.id == null) "Pilih kota untuk menggunakan arsip Kemenag."
+                        else "Arsip hari ini tidak tersedia. Pilih Otomatis di Pengaturan.")
                 }
             }
 
@@ -456,6 +437,7 @@ fun WebPrayerCard(name: String, time: String, isActive: Boolean) {
 
 @Composable
 fun CitySearchDialog(
+    matches: (String) -> List<UserLocation>,
     searchQuery: String,
     onQueryChange: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -492,6 +474,17 @@ fun CitySearchDialog(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (searchQuery.isNotBlank()) {
+                    val results = remember(searchQuery) { matches(searchQuery) }
+                    if (results.isEmpty()) Text("Kota tidak ditemukan")
+                    LazyColumn(Modifier.heightIn(max = 180.dp)) {
+                        items(results) { city ->
+                            Text("${city.cityName} · ${city.province}", modifier = Modifier
+                                .fillMaxWidth().clickable { onSearch(city.id!!) }.padding(vertical = 10.dp))
+                        }
+                    }
+                }
 
                 Text("Kota Populer:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -532,30 +525,25 @@ fun CitySearchDialog(
     )
 }
 
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun PrayerScreenPreview() {
-    val sampleCoordinates = Coordinates(-7.8014, 110.3644)
-    val sampleDate = com.batoulapps.adhan.data.DateComponents.from(Date())
-    val sampleParams = PrayerCalculator.getParameters(0.0)
-    val samplePrayerTimes = PrayerTimes(sampleCoordinates, sampleDate, sampleParams)
-
-    JadwalSholatIndonesiaTheme(darkTheme = true) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            PrayerScreen(
-                prayerTimes = samplePrayerTimes,
-                cityName = "Yogyakarta",
-                latitude = -7.8014,
-                longitude = 110.3644,
-                elevation = 113.0,
-                locationText = "Yogyakarta (113 mdpl)",
-                qiblaDegree = 294.5,
-                isLoading = false,
-                themeMode = AppThemeMode.DARK,
-                onSearchCity = {},
-                onUseGps = {},
-                onToggleTheme = {}
+private fun hijriLabel(day: LocalDate): String {
+    return try {
+        val hijrahDate = HijrahDate.from(day)
+        val formatter = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
+        val parts = hijrahDate.format(formatter).split(" ")
+        if (parts.size >= 3) {
+            val day = parts[0]
+            val monthIndex = (hijrahDate.get(java.time.temporal.ChronoField.MONTH_OF_YEAR) - 1).coerceIn(0, 11)
+            val year = parts[2]
+            val hijriMonths = arrayOf(
+                "Muharram", "Safar", "Rabiul Awal", "Rabiul Akhir",
+                "Jumadil Awal", "Jumadil Akhir", "Rajab", "Syaban",
+                "Ramadhan", "Syawal", "Dzulqa'dah", "Dzulhijjah"
             )
+            "$day ${hijriMonths[monthIndex]} $year H"
+        } else {
+            hijrahDate.format(formatter) + " H"
         }
+    } catch (e: Exception) {
+        ""
     }
 }
