@@ -30,7 +30,7 @@ class PrayerCalculatorTest {
         assertEquals(Method.STATIC, result.source)
         assertEquals(LocalTime.of(4, 19), result.fajr.toInstant().atZone(jakarta.zone).toLocalTime())
         assertEquals(result.isha, schedules.get(schedules.search("3171").first(), Method.STATIC, day)?.isha)
-        val leap = LocalDate.of(2028, 2, 29)
+        val leap = LocalDate.of(2000, 2, 29)
         assertNull(schedules.get(jakarta, Method.STATIC, leap))
         assertEquals(Method.TIERED, schedules.get(jakarta, Method.AUTO, leap)?.source)
         assertEquals(1, opened.count { it == "sihat.bin" })
