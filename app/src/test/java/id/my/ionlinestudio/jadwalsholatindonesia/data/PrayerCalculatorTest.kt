@@ -42,7 +42,7 @@ class PrayerCalculatorTest {
         assertEquals(294.5, Tiered.qibla(place.latitude, place.longitude), 1.0)
         assertNull(schedules.get(place, Method.STATIC, day))
         assertEquals(Method.TIERED, schedules.get(place, Method.AUTO, day)?.source)
-        assertTrue(opened.isEmpty() || "sihat.bin" !in opened)
+        assertFalse("sihat.bin" in opened)
         val papua = schedules.search("Jayapura").first()
         assertEquals("WIT", papua.zoneLabel)
         val t = schedules.get(papua, Method.TIERED, day)!!

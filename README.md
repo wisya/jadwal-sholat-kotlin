@@ -1,63 +1,43 @@
-# 🕌 Jadwal Sholat Indonesia
+# Jadwal Sholat Indonesia
 
-Aplikasi Android modern berbasis **Kotlin** dan **Jetpack Compose** untuk menampilkan jadwal waktu sholat secara akurat di seluruh wilayah Indonesia. Perhitungan waktu sholat menggunakan metode astronomis dari library [Adhan](https://github.com/batoulapps/adhan-java) yang disesuaikan dengan standar Kementerian Agama (Kemenag) Republik Indonesia.
+Aplikasi Android Kotlin dan Jetpack Compose untuk Android 8.0 (API 26) ke atas. Aplikasi tidak meminta izin internet. Jadwal, pencarian kota dan arah kiblat dihitung atau dibaca dari perangkat.
 
----
+## Pemakaian
 
-## 🚀 Fitur Utama
+Pilih kota melalui ikon lokasi. Pencarian mendukung nama kota, kabupaten, provinsi, alias dan ID wilayah. Jika belum ada lokasi tersimpan, aplikasi menampilkan Yogyakarta sambil meminta GPS. Pilihan terakhir tersimpan di perangkat. Pilihan manual tetap berlaku saat aplikasi dibuka kembali.
 
-- **Perhitungan Akurat (Standar Kemenag RI):**
-  - Subuh: 20.0°
-  - Isya: 18.0°
-  - Mazhab: Syafi'i
-  - Penyesuaian menit tambahan (+2 menit) untuk ikhtiyat.
-- **Koreksi Elevasi Otomatis:** Mengambil data ketinggian mdpl (meter di atas permukaan laut) melalui Open-Meteo API untuk memperhitungkan sudut dip matahari pada waktu Maghrib dan Syuruq.
-- **Deteksi Lokasi GPS & Pencarian Kota:** Mendukung GPS otomatis via `FusedLocationProviderClient` dan pencarian nama kota via Geocoder.
-- **Notifikasi & Alarm Sholat:**
-  - Pengingat 10 menit sebelum waktu sholat tiba.
-  - Notifikasi adzan saat masuk waktu sholat.
-  - Otomatis mendaftarkan ulang alarm setelah perangkat di-reboot (`BootReceiver`).
-- **Countdown Real-Time:** Menampilkan waktu tersisa hingga waktu sholat berikutnya.
-- **Kalender Hijriyah & Masehi:** Menampilkan penanggalan Masehi dan Hijriyah secara real-time.
-- **Home Screen Widget:** Widget ringkas untuk memantau jadwal 5 waktu sholat langsung dari layar utama perangkat.
+GPS memakai koordinat perangkat untuk perhitungan dan kiblat. Zona waktu serta perkiraan elevasi mengikuti titik terdekat dalam jarak 300 km. Ini tidak menentukan batas administratif. Jika GPS tidak tersedia, pilih kota secara manual.
 
----
+Di Pengaturan tersedia tema, zona waktu, elevasi, sumber jadwal dan tiga metode.
 
-## 🛠️ Teknologi & Stack
+- **Hitung lokal (tiered)** adalah bawaan. Algoritma mengikuti jadwal-sholat-api dengan koreksi elevasi dan profil kota. Arsip tidak dibaca.
+- **Otomatis (auto)** menggunakan arsip kota jika tersedia dan hitungan tiered untuk GPS atau tanggal di luar arsip.
+- **Arsip Kemenag (static)** memerlukan pilihan kota. Cakupan 2025–2026 berbeda per kota dan bulan. Tanpa data, widget menampilkan tanda kosong dan alarm sholat hari itu tidak dijadwalkan. Hitung mundur setelah Isya memerlukan data Subuh esok hari.
 
-- **Bahasa:** Kotlin
-- **UI Framework:** Jetpack Compose + Material 3
-- **Lokasi & GPS:** Google Play Services Location (`com.google.android.gms:play-services-location`)
-- **Kalkulasi Sholat:** Adhan Java Library (`com.batoulapps.adhan:adhan:1.2.1`)
-- **Min SDK:** 26 (Android 8.0 Oreo)
-- **Target SDK:** 36
+Layar, widget dan alarm memakai zona kota. Aktifkan izin notifikasi untuk menerima pengingat 10 menit sebelum jadwal dan saat masuk waktu. Tanpa akses alarm presisi, Android dapat menunda pengingat. Kalender Hijriah mengikuti HijrahDate Android dan dapat berbeda dari keputusan resmi.
 
----
+## Build dan pengujian
 
-## 📂 Struktur Project
+Gunakan JDK 21, Android SDK 36.1 dan Gradle Wrapper dari repo ini. Jalankan dari direktori utama.
 
-```text
-app/src/main/java/id/my/ionlinestudio/jadwalsholatindonesia/
-├── MainActivity.kt          # Activity utama & Komponen UI Compose
-├── Receivers.kt             # AlarmReceiver, BootReceiver, & AlarmScheduler
-├── JadwalSholatWidget.kt    # App Widget Provider
-└── ui/theme/                # Tema & Warna Material 3
+```sh
+bash gradlew testDebugUnitTest assembleDebug
 ```
 
----
+Hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`. Untuk uji silang dengan ekspor CSV tiered dari Go, gunakan Kotlin CLI dan jalankan dari direktori utama.
 
-## 📖 Cara Menjalankan
+```sh
+src=app/src/main/java/id/my/ionlinestudio/jadwalsholatindonesia/data
+kotlinc "$src/Tiered.kt" "$src/Schedules.kt" tools/Compare.kt -include-runtime -d /tmp/compare.jar
+java -jar /tmp/compare.jar ../lintas-tahun/jadwal.csv
+```
 
-1. Clone repository ini:
-   ```bash
-   git clone https://github.com/wisya/jadwal-sholat-kotlin.git
-   ```
-2. Buka project menggunakan **Android Studio (Ladybug / terbaru)**.
-3. Sync Gradle project.
-4. Jalankan pada Emulator atau Perangkat Android (Min SDK 26).
+CSV berisi header dan kolom ID, lokasi, tanggal ISO, lalu delapan waktu HH:mm berurutan dari Imsak, Subuh, Syuruq, Dhuha, Dzuhur, Ashar, Maghrib hingga Isya.
 
----
+## Pemutakhiran data
 
-## 📜 Lisensi
+Jalankan `python3 tools/sync.py` dengan checkout [jadwal-sholat-api](https://github.com/wisya/jadwal-sholat-api) di direktori sejajar. Skrip membaca cities.json dan sihat.zip, menghasilkan cities.tsv dan sihat.bin. Bangun ulang APK setelah pembaruan. Arsip terkompresi dalam APK dan dibaca per kota saat diperlukan.
 
-Project ini dibuat untuk keperluan pembelajaran dan pengembangan terbuka. Silakan berkontribusi atau menyesuaikan sesuai kebutuhan!
+Koordinat dan jadwal bersumber dari SIHAT Kemenag. Kode wilayah dari [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah) dengan [lisensi wilayah](app/src/main/assets/LICENSE-wilayah.txt). Elevasi kota berasal dari Copernicus DEM GLO-30.
+
+> Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
