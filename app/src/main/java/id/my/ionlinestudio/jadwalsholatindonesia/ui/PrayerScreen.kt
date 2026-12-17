@@ -1,5 +1,11 @@
 package id.my.ionlinestudio.jadwalsholatindonesia.ui
 
+import android.app.AlarmManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -112,6 +118,24 @@ fun PrayerScreen(
                     }
                     Text("Otomatis memakai arsip kota jika tersedia, lalu hitungan lokal jika arsip kosong.",
                         style = MaterialTheme.typography.bodySmall)
+                    val context = LocalContext.current
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false) {
+                        Text("Tanpa izin alarm presisi, pengingat bisa terlambat.",
+                            style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + context.packageName))
+                            try {
+                                context.startActivity(intent)
+                                settings = false
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context,
+                                    "Buka Alarm dan pengingat di pengaturan Android.",
+                                    android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }) { Text("Atur izin alarm") }
+                    }
                     TextButton(onClick = onToggleTheme) {
                         Text("Tema · " + when (themeMode) {
                             AppThemeMode.SYSTEM -> "Ikuti sistem"
