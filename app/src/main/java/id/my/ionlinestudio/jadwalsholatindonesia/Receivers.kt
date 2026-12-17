@@ -10,9 +10,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import id.my.ionlinestudio.jadwalsholatindonesia.data.LocationPreferences
-import id.my.ionlinestudio.jadwalsholatindonesia.data.PrayerCalculator
-import java.util.Calendar
-import java.util.Date
+import id.my.ionlinestudio.jadwalsholatindonesia.data.Prayer
+import java.time.LocalDate
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -68,7 +67,10 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || 
-            intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_TIME_CHANGED ||
+            intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            intent.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ||
             intent.action == ACTION_DAILY_UPDATE) {
             // Restore alarms and update widgets
             AlarmScheduler.scheduleAllPrayers(context)
@@ -93,118 +95,44 @@ object AlarmScheduler {
         }
     }
 
-    fun scheduleAllPrayers(
-        context: Context,
-        lat: Double? = null,
-        lng: Double? = null,
-        elevation: Double? = null
-    ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        // Check permission (Android 12+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (!alarmManager.canScheduleExactAlarms()) return
-        }
-
-        val locationPrefs = LocationPreferences(context)
-        val userLocation = locationPrefs.getLocation()
-
-        val finalLat = lat ?: userLocation.latitude
-        val finalLng = lng ?: userLocation.longitude
-        val finalElevation = elevation ?: userLocation.elevation
-
-        val prayerTimes = PrayerCalculator.calculatePrayerTimes(
-            latitude = finalLat,
-            longitude = finalLng,
-            elevation = finalElevation
-        )
-
-        val prayers = listOf(
-            Pair("Subuh", prayerTimes.fajr),
-            Pair("Dzuhur", prayerTimes.dhuhr),
-            Pair("Ashar", prayerTimes.asr),
-            Pair("Maghrib", prayerTimes.maghrib),
-            Pair("Isya", prayerTimes.isha)
-        )
-
-        val now = Date()
-
-        for ((name, time) in prayers) {
-            val baseCode = getBaseRequestCode(name)
-            val exactCode = baseCode
-            val reminderCode = baseCode + 1
-
-            // 1. Schedule exact alarm on prayer time
-            if (time.after(now)) {
-                scheduleExactAlarm(context, alarmManager, time.time, name, false, exactCode)
-            }
-
-            // 2. Schedule reminder 10 minutes before
-            val reminderTime = Calendar.getInstance().apply {
-                timeInMillis = time.time
-                add(Calendar.MINUTE, -10)
-            }.time
-
-            if (reminderTime.after(now)) {
-                scheduleExactAlarm(context, alarmManager, reminderTime.time, name, true, reminderCode)
+    fun scheduleAllPrayers(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val prefs = LocationPreferences(context)
+        val place = prefs.getLocation()
+        val day = LocalDate.now(place.zone)
+        val times = prefs.schedules.get(place, prefs.method, day)
+        val now = System.currentTimeMillis()
+        for (prayer in Prayer.entries) {
+            if (prayer == Prayer.SUNRISE) continue
+            val base = getBaseRequestCode(prayer.label)
+            for (reminder in listOf(false, true)) {
+                val code = if (reminder) base + 1 else base
+                val intent = Intent(context, AlarmReceiver::class.java).apply {
+                    putExtra("PRAYER_NAME", prayer.label)
+                    putExtra("IS_REMINDER", reminder)
+                }
+                val pending = PendingIntent.getBroadcast(context, code, intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                manager.cancel(pending)
+                val time = times?.get(prayer)?.time ?: continue
+                val at = if (reminder) time - 600000L else time
+                if (at > now) schedule(manager, at, pending)
             }
         }
-
-        // 3. Schedule daily midnight update at 00:00:05 to refresh widget and schedule new day's alarms
-        scheduleMidnightUpdate(context, alarmManager)
-    }
-
-    private fun scheduleMidnightUpdate(context: Context, alarmManager: AlarmManager) {
-        val midnight = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 5)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-
+        val midnight = day.plusDays(1).atStartOfDay(place.zone).plusSeconds(5)
         val intent = Intent(context, BootReceiver::class.java).apply {
             action = BootReceiver.ACTION_DAILY_UPDATE
         }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            900,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, midnight, pendingIntent)
-        } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, midnight, pendingIntent)
-        }
+        val pending = PendingIntent.getBroadcast(context, 900, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        schedule(manager, midnight.toInstant().toEpochMilli(), pending)
     }
 
-    private fun scheduleExactAlarm(
-        context: Context,
-        alarmManager: AlarmManager,
-        timeInMillis: Long,
-        prayerName: String,
-        isReminder: Boolean,
-        requestCode: Int
-    ) {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra("PRAYER_NAME", prayerName)
-            putExtra("IS_REMINDER", isReminder)
-        }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pendingIntent)
+    private fun schedule(manager: AlarmManager, at: Long, pending: PendingIntent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, timeInMillis, pendingIntent)
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }
     }
 }

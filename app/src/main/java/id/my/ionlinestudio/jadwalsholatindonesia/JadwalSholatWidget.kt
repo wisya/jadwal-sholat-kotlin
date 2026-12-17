@@ -6,7 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import id.my.ionlinestudio.jadwalsholatindonesia.data.LocationPreferences
-import id.my.ionlinestudio.jadwalsholatindonesia.data.PrayerCalculator
+import java.time.LocalDate
+import java.util.TimeZone
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -43,19 +44,17 @@ internal fun updateAppWidget(
     val locationPrefs = LocationPreferences(context)
     val userLocation = locationPrefs.getLocation()
 
-    val prayerTimes = PrayerCalculator.calculatePrayerTimes(
-        latitude = userLocation.latitude,
-        longitude = userLocation.longitude,
-        elevation = userLocation.elevation
-    )
+    val prayerTimes = locationPrefs.schedules.get(userLocation, locationPrefs.method, LocalDate.now(userLocation.zone))
+    val formatter = SimpleDateFormat("HH:mm", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone(userLocation.zone)
+    }
+    fun display(date: java.util.Date?) = date?.let { formatter.format(it) } ?: "--:--"
 
-    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-
-    views.setTextViewText(R.id.tv_subuh, formatter.format(prayerTimes.fajr))
-    views.setTextViewText(R.id.tv_dzuhur, formatter.format(prayerTimes.dhuhr))
-    views.setTextViewText(R.id.tv_ashar, formatter.format(prayerTimes.asr))
-    views.setTextViewText(R.id.tv_maghrib, formatter.format(prayerTimes.maghrib))
-    views.setTextViewText(R.id.tv_isya, formatter.format(prayerTimes.isha))
+    views.setTextViewText(R.id.tv_subuh, display(prayerTimes?.fajr))
+    views.setTextViewText(R.id.tv_dzuhur, display(prayerTimes?.dhuhr))
+    views.setTextViewText(R.id.tv_ashar, display(prayerTimes?.asr))
+    views.setTextViewText(R.id.tv_maghrib, display(prayerTimes?.maghrib))
+    views.setTextViewText(R.id.tv_isya, display(prayerTimes?.isha))
 
     appWidgetManager.updateAppWidget(appWidgetId, views)
 }
