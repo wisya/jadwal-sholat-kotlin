@@ -11,8 +11,15 @@ enum class AppThemeMode {
 class LocationPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun saveLocation(latitude: Double, longitude: Double, cityName: String, elevation: Double) {
+    val schedules = repository(context.applicationContext)
+    val method get() = Method.entries.firstOrNull { it.name == prefs.getString("method", null) } ?: Method.TIERED
+    fun saveMethod(value: Method) = prefs.edit().putString("method", value.name).apply()
+    fun hasLocation() = prefs.contains(KEY_LAT)
+
+    fun saveLocation(place: UserLocation) = with(place) {
         prefs.edit().apply {
+            putString("city_id", id)
+            putString("zone", timezone)
             putLong(KEY_LAT, java.lang.Double.doubleToRawLongBits(latitude))
             putLong(KEY_LNG, java.lang.Double.doubleToRawLongBits(longitude))
             putString(KEY_CITY, cityName)
@@ -22,11 +29,14 @@ class LocationPreferences(context: Context) {
     }
 
     fun getLocation(): UserLocation {
+        val id = if (hasLocation()) prefs.getString("city_id", null) else "3471"
+        if (id != null) schedules.cities.find { it.id == id }?.let { return it }
         val lat = getDoubleOrDefault(KEY_LAT, DEFAULT_LAT)
         val lng = getDoubleOrDefault(KEY_LNG, DEFAULT_LNG)
         val city = prefs.getString(KEY_CITY, DEFAULT_CITY) ?: DEFAULT_CITY
         val elevation = getDoubleOrDefault(KEY_ELEVATION, 0.0)
-        return UserLocation(lat, lng, city, elevation)
+        val zone = prefs.getString("zone", null) ?: schedules.gps(lat, lng)?.timezone ?: "Asia/Jakarta"
+        return UserLocation(lat, lng, city, elevation, timezone = zone)
     }
 
     private fun getDoubleOrDefault(key: String, default: Double): Double {
@@ -60,6 +70,11 @@ class LocationPreferences(context: Context) {
     }
 
     companion object {
+        private var shared: Schedules? = null
+        @Synchronized
+        private fun repository(app: Context): Schedules =
+            shared ?: Schedules { app.assets.open(it) }.also { shared = it }
+
         private const val PREFS_NAME = "jadwal_sholat_prefs"
         private const val KEY_LAT = "latitude"
         private const val KEY_LNG = "longitude"

@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        checkPermissionsAndFetch()
+        if (viewModel.needsLocation()) checkPermissionsAndFetch()
     }
 
     private fun checkPermissionsAndFetch() {
