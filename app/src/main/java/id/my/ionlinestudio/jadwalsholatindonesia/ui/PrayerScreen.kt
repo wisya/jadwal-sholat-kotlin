@@ -99,9 +99,9 @@ fun PrayerScreen(
                     Text("Metode jadwal", fontWeight = FontWeight.Bold)
                     for (method in Method.entries) {
                         val label = when (method) {
-                            Method.TIERED -> "Hitung lokal (tiered)"
-                            Method.AUTO -> "Otomatis (auto)"
-                            Method.STATIC -> "Arsip Kemenag (static)"
+                            Method.TIERED -> "Hitung lokal"
+                            Method.AUTO -> "Otomatis"
+                            Method.STATIC -> "Arsip Kemenag"
                         }
                         Row(Modifier.fillMaxWidth().clickable { onMethod(method) }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
